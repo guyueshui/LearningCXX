@@ -16,7 +16,7 @@ void PrintSize(T t)
 
 class Base {
 public:
-    inline virtual ~Base() { PRINT_FUNC(""); }
+    inline virtual ~Base() { PRINT_FUNC(); }
 };
 
 class Derived : public Base

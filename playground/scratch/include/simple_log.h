@@ -215,7 +215,7 @@ public:
 
 private:
   Logger() = default;
-  ~Logger() { PRINT_FUNC(""); }
+  ~Logger() { PRINT_FUNC(); }
 
 private:
   std::unordered_map<std::string, LoggerPtr> logger_map_;
