@@ -1,4 +1,5 @@
 #include <str_utils.h>
+
 #include <algorithm>
 
 using std::string;
@@ -16,7 +17,7 @@ bool EndWith(const string& s, const string& suffix) {
 vector<string> Split(const string& s, const string& delim) {
   vector<string> ret;
   string::size_type prev_pos = 0;
-  for (auto pos = s.find(delim, prev_pos); pos != string::npos; ) {
+  for (auto pos = s.find(delim, prev_pos); pos != string::npos;) {
     ret.push_back(s.substr(prev_pos, pos - prev_pos));
     prev_pos = pos + delim.size();
     pos = s.find(delim, prev_pos);
@@ -26,12 +27,8 @@ vector<string> Split(const string& s, const string& delim) {
   }
   return ret;
 }
-void ToLowerI(string& s) noexcept {
-  std::transform(s.begin(), s.end(), s.begin(), AsciiLower);
-}
-void ToUpperI(string& s) noexcept {
-  std::transform(s.begin(), s.end(), s.begin(), AsciiUpper);
-}
+void ToLowerI(string& s) noexcept { std::transform(s.begin(), s.end(), s.begin(), AsciiLower); }
+void ToUpperI(string& s) noexcept { std::transform(s.begin(), s.end(), s.begin(), AsciiUpper); }
 string ToLower(string s) {
   ToLowerI(s);
   return s;
@@ -50,14 +47,15 @@ vector<int> KmpCalcPmt(const string& pattern) {
       /** 最难理解的一段
        * 当不能自然扩张时，要如何缩减呢？
        * 我们回到上一步，已经有 max_match_len 个重叠字符。现在新纳入一个，并不匹配。
-       * 考虑前 max_match_len 个字符（前缀），它和长为 max_match_len 的以 i - 1 为右端点的后缀完全一样。
-       * 所以研究这个后缀等价于研究长为 max_match_len 的前缀。
+       * 考虑前 max_match_len 个字符（前缀），它和长为 max_match_len 的以 i - 1
+       * 为右端点的后缀完全一样。所以研究这个后缀等价于研究长为 max_match_len 的前缀。
        *
        * 不匹配，就要缩减 max_match_len。
        * 看长为 max_match_len - 1 的前缀，这个前缀的重叠度是 pmt[max_match_len - 1]。
        * 让我们来看看这个前缀能不能自然扩张？
        *  - yes: pmt[i] = pmt[max_match_len-1] + 1
-       *  - no: 继续缩减，看长为 new_max_match_len - 1 = pmt[max_match_len-1] - 1 的前缀，能否自然扩张？
+       *  - no: 继续缩减，看长为 new_max_match_len - 1 = pmt[max_match_len-1] - 1
+       * 的前缀，能否自然扩张？
        *      - yes: ...
        *      - no: ...
        *

@@ -76,4 +76,4 @@ bool VecEq(const std::vector<T>& lhs, const std::vector<U>& rhs) {
     return true;
 }
 
-} // namespace utils
+}  // namespace utils

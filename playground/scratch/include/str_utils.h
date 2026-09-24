@@ -22,12 +22,8 @@ std::string ToLower(std::string s);
 /// Get the uppercase of `s`.
 std::string ToUpper(std::string s);
 
-constexpr char AsciiLower(char c) noexcept {
-  return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c;
-}
-constexpr char AsciiUpper(char c) noexcept {
-  return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c;
-}
+constexpr char AsciiLower(char c) noexcept { return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c; }
+constexpr char AsciiUpper(char c) noexcept { return (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c; }
 
 // A functor used to ignore case string map.
 struct IgnorecaseCompare {
