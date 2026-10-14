@@ -1,6 +1,10 @@
+# Bind to loopback by default. The proxy offers NO authentication, so only
+# expose it on 0.0.0.0 when you have an ACL in place (`security.allow_cidr`).
+# Both IPv4 and IPv6 literals are supported; IPv6 must be bracketed.
 listen_addr:
-  # maybe both ipv4/v6 are listened
-  - 0.0.0.0:5566
+  - 127.0.0.1:5566
+  # - "[::1]:5566"
+
 protocols:
   ssh: 127.0.0.1:3222
   rdp: 127.0.0.1:3389
@@ -11,8 +15,26 @@ protocols:
       backend: 127.0.0.1:7080
     - path: /
       backend: 127.0.0.1:5244
+
+limits:
+  sniff_timeout_sec: 3 # give up routing when no decision within N seconds
+  sniff_max_bytes: 4096 # max bytes buffered while sniffing the first packet
+  max_connections: 0 # 0 = unlimited; global cap on live sessions
+  max_conn_per_ip: 0 # 0 = unlimited; per source IP cap
+  idle_timeout_sec: 0 # 0 = disabled; close when both directions are idle
+
+security:
+  # When false, Host / User-Agent / URL path are redacted from debug logs.
+  log_sensitive: false
+
+  # Optional source whitelist. Empty means "allow all". Accepts IPv4 and IPv6.
+  allow_cidr: []
+    # - 127.0.0.0/8
+    # - 192.168.0.0/16
+    # - "::1/128"
+
 log:
-  level: debug
+  level: debug # trace|debug|info|warn|error|fatal|off
   file: log/tcproxy.log
   max_size: 10240 # each log file's max size in KB
   max_keep: 5 # max log files to keep
