@@ -52,14 +52,46 @@ void LoggerImpl::Log(LogLevel level, const char* file, int lineno, const char* f
     return;
   }
 
-  char buf[1024]; // FIXME: what if overflow?
+  // Soft cap on a single formatted message. Oversized messages are truncated
+  // *explicitly* (with a marker) rather than silently, to bound memory/queue
+  // growth from a runaway format string (e.g. dumping a huge buffer).
+  static constexpr size_t kMaxLogMsgLen = 64 * 1024;
+  static constexpr string_view kTruncMarker = "...[truncated]";
+
+  // Fast path: format once into a stack buffer (like the old implementation).
+  // Only when the message does not fit do we pay for a second, dynamic pass.
+  // This keeps the common (short) case at single-pass cost.
+  char stackbuf[512];
   va_list vl;
   va_start(vl, fmt);
-  vsnprintf(buf, 1024, fmt, vl);
+  const int need = vsnprintf(stackbuf, sizeof(stackbuf), fmt, vl);
+  // NOTE: `vl` is intentionally NOT reused after this; re-formatting below
+  // starts a fresh va_start against the same `fmt`, so no va_copy is needed.
   va_end(vl);
 
+  string msg;
+  if (need < 0) {
+    // Encoding error: keep behavior of an empty message.
+  } else if (static_cast<size_t>(need) < sizeof(stackbuf)) {
+    // Fit in the stack buffer; one pass total.
+    msg.assign(stackbuf, static_cast<size_t>(need));
+  } else {
+    // Did not fit: format again with the exact size obtained from pass 1.
+    const size_t n = static_cast<size_t>(need);
+    const size_t keep = n <= kMaxLogMsgLen ? n : kMaxLogMsgLen - kTruncMarker.size();
+    msg.resize(keep);
+    va_list vl2;
+    va_start(vl2, fmt);
+    vsnprintf(msg.data(), keep + 1, fmt, vl2);
+    va_end(vl2);
+    msg.resize(keep);
+    if (n > kMaxLogMsgLen) {
+      msg.append(kTruncMarker);  // make the truncation visible
+    }
+  }
+
   LogRecord rec{
-      file, lineno, buf, std::chrono::system_clock::now(), level,
+      file, lineno, std::move(msg), std::chrono::system_clock::now(), level,
   };
 
   if (proc_thd_) {

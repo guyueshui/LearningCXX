@@ -1,5 +1,8 @@
-// vczh_test.h
-// cf. http://www.cppblog.com/vczh/archive/2010/06/27/118829.html
+/**
+ * A very simple test falsework inspired by @vczh's article.
+ *
+ * cf. http://www.cppblog.com/vczh/archive/2010/06/27/118829.html
+ */
 
 #pragma once
 
