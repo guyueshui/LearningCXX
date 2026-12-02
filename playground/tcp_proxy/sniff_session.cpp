@@ -287,7 +287,7 @@ void TcpMuxSession::onSniffTimeout(const asio::error_code& ec) {
 
 ////////////////////////////////////////////////////////////////////////////////
 TcpProxyServer::TcpProxyServer(asio::io_context& io, const tcp::endpoint& listen_ep)
-    : io_(io), acceptor_(io), strand_(asio::make_strand(acceptor_.get_executor())) {
+    : io_(io), acceptor_(io_), strand_(asio::make_strand(acceptor_.get_executor())) {
   asio::error_code ec;
   if (acceptor_.open(listen_ep.protocol(), ec)) {
     throw std::runtime_error("acceptor open failed: " + ec.message());

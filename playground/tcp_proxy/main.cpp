@@ -14,6 +14,8 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
+#include <vector>
 
 using asio::ip::tcp;
 using std::string, std::cout, std::endl;
@@ -24,13 +26,17 @@ struct CmdLine {
   clara::Parser* MakeCmdlineParser(Config& c) {
     using namespace clara;
     auto const set_local_addr = [&](const string& token) {
-      if (!c.cli_local.FromHostPort(token)) {
-        return ParserResult::runtimeError("invalid local addr, should be like \"host:port\"");
+      Address addr;
+      if (!addr.FromHostPort(token)) {
+        return ParserResult::runtimeError(
+            "invalid local addr, should be like \"host:port\" or \"[v6]:port\"");
       }
+      c.cli_local = std::move(addr);
+      c.has_cli_local = true;
       return ParserResult::ok(ParseResultType::Matched);
     };
 
-    cli = clara::Help(show_help)("Show this help and exit").required() |
+    cli = clara::Help(show_help)("Show this help and exit") |
           clara::Opt(arg_conf_file, "file")["-c"]["--config"]("Config file") |
           clara::Opt(n_threads, "threads")["-j"]("Number of io threads(1..16)") |
           clara::Arg(set_local_addr, "local-addr")("local address(host:port) to listen on");
@@ -38,7 +44,7 @@ struct CmdLine {
   }
 
   void ShowHelp() const {
-    cout << "\nA simple tcp relay.\n" << cli << "\nfooter message\n" << endl;
+    cout << "\nA simple tcp relay.\n" << cli << "\nCreated by yychi.\n" << endl;
   }
 
   bool show_help = false;
@@ -82,7 +88,7 @@ int main(int argc, const char* argv[]) {
     proxy->Start();
 
     asio::signal_set signals(io, SIGINT, SIGTERM);
-    signals.async_wait([&io, proxy](const asio::error_code& ec, int signal) {
+    signals.async_wait([proxy](const asio::error_code& ec, int signal) {
       if (ec == asio::error::operation_aborted) {
         return;
       }
@@ -95,14 +101,15 @@ int main(int argc, const char* argv[]) {
       proxy->Stop();
     });
 
-    if (cmd.n_threads <= 1) {
+    if (g_config.n_threads <= 1) {
       io.run();
     } else {
-      cmd.n_threads = std::min(cmd.n_threads, 16u);
-      LOG_INFO0("run %u io threads...", cmd.n_threads);
+      g_config.n_threads = std::min(g_config.n_threads, 16u);
+      LOG_INFO0("run %u io threads...", g_config.n_threads);
       std::vector<std::thread> thds;
-      while (cmd.n_threads--) {
-        thds.push_back(std::thread([&io] { io.run(); }));
+      thds.reserve(g_config.n_threads);
+      for (unsigned i = 0; i < g_config.n_threads; ++i) {
+        thds.emplace_back([&io] { io.run(); });
       }
       for (auto& t : thds) {
         t.join();
@@ -110,7 +117,7 @@ int main(int argc, const char* argv[]) {
     }
     LOG_INFO("server stopped");
   } catch (std::exception& e) {
-    LOG_FATAL(e.what());
+    LOG_FATAL("%s", e.what());
   }
 
   yychi::Logger::Inst().Shutdown();

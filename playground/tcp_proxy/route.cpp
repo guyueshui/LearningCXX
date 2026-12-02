@@ -1,6 +1,8 @@
 #include "config_read.h"
 #include "route.h"
 
+#include <cinttypes>
+#include <cstring>
 #include <string_view>
 
 #include "atomizes.hpp"
@@ -9,7 +11,11 @@ using std::string_view, std::string;
 
 namespace {
 
-// Provided by perplexity.ai
+// Heuristic TPKT/RDP negotiation detector.
+//
+// NOTE: this is a *heuristic*, intentionally narrow: it only accepts the
+// connection-request shape, not arbitrary TPKT payloads. See unit tests in
+// `unitest/` for the accepted/rejected cases it was validated against.
 bool MatchRdp(string_view packet) {
   constexpr size_t min_rdp_bytes = 11;
   if (packet.size() < min_rdp_bytes) {
@@ -62,7 +68,7 @@ string_view FirstPathSegment(string_view p) {
 
 extern Config g_config;
 
-ClassifyResult Sniff(string_view packet, uint64_t id_) {
+ClassifyResult Sniff(string_view packet, uint64_t session_id) {
   using K = ClassifyResult::Kind;
 
   if (packet.size() >= 4 && memcmp(packet.data(), "SSH-", 4) == 0) {
@@ -82,23 +88,39 @@ ClassifyResult Sniff(string_view packet, uint64_t id_) {
     parser.Parse(&msg, header);
     const string& path = msg.GetPath();
     const string seg{FirstPathSegment(path)};
-    LOG_DEBUG0(
-        "[%lu]"
-        "\n\theader_count:%zu"
-        "\n\tmethod:%d"
-        "\n\tpath:%s"
-        "\n\tversion:%s"
-        "\n\tstatus_msg:%s"
-        "\n\tstatus_code:%u"
-        "\n\tua:%s"
-        "\n\thost:%s"
-        "\n\taccept:%s"
-        "\n\tseg:%s"
-        "\n",
-        id_, msg.HeaderCount(), msg.GetMethod(), path.c_str(), msg.GetVersion().c_str(),
-        msg.GetStatusMessage().c_str(), msg.GetStatusCode(), msg.GetHeader("User-Agent").c_str(),
-        msg.GetHeader("Host").c_str(), msg.GetHeader("Accept").c_str(), seg.c_str());
+
+    // Host / User-Agent / path are privacy sensitive; only emit them when
+    // `security.log_sensitive` is enabled, otherwise redact to a length hint.
+    if (g_config.log_sensitive) {
+      LOG_DEBUG0("[%" PRIu64 "]"
+                 "\n\theader_count:%zu"
+                 "\n\tmethod:%d"
+                 "\n\tpath:%s"
+                 "\n\tversion:%s"
+                 "\n\tstatus_msg:%s"
+                 "\n\tstatus_code:%u"
+                 "\n\tua:%s"
+                 "\n\thost:%s"
+                 "\n\taccept:%s"
+                 "\n\tseg:%s"
+                 "\n",
+                 session_id, msg.HeaderCount(), msg.GetMethod(), path.c_str(),
+                 msg.GetVersion().c_str(), msg.GetStatusMessage().c_str(), msg.GetStatusCode(),
+                 msg.GetHeader("User-Agent").c_str(), msg.GetHeader("Host").c_str(),
+                 msg.GetHeader("Accept").c_str(), seg.c_str());
+    } else {
+      LOG_DEBUG0("[%" PRIu64 "]http request: method=%d path_len=%zu seg='%s' host_len=%zu",
+                 session_id, msg.GetMethod(), path.size(), seg.c_str(),
+                 msg.GetHeader("Host").size());
+    }
+
     auto it = g_config.http_backends.find(seg);
+    if (it == g_config.http_backends.end()) {
+      // Exact segment missed. Fall back to the root route so that a configured
+      // `path: /` really acts as a catch-all instead of only matching the
+      // literal root URL.
+      it = g_config.http_backends.find("/");
+    }
     if (it != g_config.http_backends.end()) {
       return GetRoute(it->second, it->first);
     }

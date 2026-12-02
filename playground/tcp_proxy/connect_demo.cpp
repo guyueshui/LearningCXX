@@ -1,7 +1,6 @@
 #include "simple_log.h"
 
 #include <asio/connect.hpp>
-#include <asio/error_code.hpp>
 #include <asio/io_context.hpp>
 #include <asio/ip/tcp.hpp>
 #include <exception>
