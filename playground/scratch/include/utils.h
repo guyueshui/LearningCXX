@@ -96,7 +96,7 @@ protected:
     }
     virtual void OnThreadTerminated() {}
     virtual void OnDispatchWorkItems(std::vector<WorkItem>& items);
-    virtual void OnDispatchWorkItem(WorkItem& item) {}
+    virtual void OnDispatchWorkItem(WorkItem&) {}
     virtual void OnTimer() {}
 
 private:

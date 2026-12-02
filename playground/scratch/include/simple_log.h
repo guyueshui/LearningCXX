@@ -167,7 +167,7 @@ private:
   struct ProcThread : public utils::WorkThreadT<LogRecord> {
     ProcThread(LoggerImpl* owner) : owner_(owner) {}
     void OnDispatchWorkItem(LogRecord&) override;
-    bool OnThreadInitialize(const char* name) override {
+    bool OnThreadInitialize(const char*) override {
       return WorkThreadT::OnThreadInitialize("log_writer");
     }
 
@@ -240,9 +240,9 @@ private:
   LoggerImpl& getLogger() const { return Logger::Inst().GetLogger(); }
 
 private:
+  LogLevel level_;
   std::string_view file_;
   int line_;
-  LogLevel level_;
 };
 
 }  // namespace yychi
