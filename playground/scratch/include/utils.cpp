@@ -49,4 +49,18 @@ bool get_local_time(time_t t, struct tm *out) {
 #endif
 }
 
+namespace {
+
+int gcd_loop(int a, int b) {
+  while (b > 0) {
+    int tmp = a % b;
+    a = b;
+    b = tmp;
+  }
+  return a;
+}
+
+}
+
+
 } // namespace utils
