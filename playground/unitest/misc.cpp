@@ -1,8 +1,11 @@
+#include "binary-tree.h"
+#include "num_utils.h"
 #include "str_utils.h"
 #include "test_utils.h"
 #include "utils.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_message.hpp>
+#include <catch2/generators/catch_generators_all.hpp>
 #include <map>
 #include <memory>
 #include <iostream>
@@ -53,7 +56,7 @@ TEST_CASE("shared_from_this", "[stl]") {
     }
 }
 
-TEST_CASE("string", "[utils][string]") {
+TEST_CASE("string start/end with", "[utils][string]") {
     string s{"hello world"};
     REQUIRE(utils::StartWith(s, "hello"));
     REQUIRE(utils::EndWith(s, "rld"));
@@ -165,6 +168,7 @@ TEST_CASE("min_heap for PII", "[stl]") {
 
     priority_queue<PII, vector<PII>, greater<>> min_heap;
     priority_queue<PII, vector<PII>, Comp> m2;
+    // must explicitly pass comp to constructor
     priority_queue<PII, vector<PII>, decltype(comp)> m3(comp);
 
     SECTION("basic") {
@@ -259,7 +263,7 @@ vector<size_t> kmp_search_all(const string& text, const string& pattern) {
     return positions;
 }
 
-TEST_CASE("kmp", "[str]") {
+TEST_CASE("kmp", "[string]") {
     string text = "abababaab";
     string pattern = "aba";
     REQUIRE(VecEq<size_t, size_t>(kmp_search_all(text, pattern), {0, 2, 4}));
@@ -278,4 +282,101 @@ asdkfljaslejlfajsdflkjelaks;dfjasdfalskdghaoiuerjlaksjlkjnbalskdjfioeajflksdjfas
     REQUIRE(VecEq<size_t, size_t>(kmp_search_all(text, pattern), {4}));
     REQUIRE(VecEq(utils::KmpSearchAll(text, pattern), vector<size_t>{4}));
     cout << a;
+}
+
+// 螺旋矩阵 ///////////////////////////////////////////////////////////////////////
+constexpr int DIR[4][2] = {{0,1}, {1,0}, {0,-1}, {-1,0}};
+vector<vector<int>> buildMat(int m, int n) {
+    vector ans(m, vector<int>(n, 0));
+    // 定义上下左右边界
+    int top = 0, bot = m - 1, left = 0, right = n - 1;
+    int i = 0, j = 0;
+    int di = 0; // 控制方向的索引
+    for (int x = m * n; x >= 1; --x) {
+        ans[i][j] = x;
+        if (j == right && di == 0) { // 撞到右边界转下行，同时收缩上边界
+            di = (di + 1) % 4;
+            ++top;
+        }
+        if (i == bot && di == 1) { // 撞到下边界左行，同时收缩右边界
+            di = (di + 1) % 4;
+            --right;
+        }
+        if (j == left && di == 2) { // 撞到左边界上行，收缩下边界
+            di = (di + 1) % 4;
+            --bot;
+        }
+        if (i == top && di == 3) { // 撞到上边界右行，收缩左边界
+            di = (di + 1) % 4;
+            ++left;
+        }
+        auto [dx, dy] = DIR[di];
+        i += dx;
+        j += dy;
+    }
+    return ans;
+}
+
+void Print(vector<vector<int>>& mat) {
+  for (auto& r : mat) {
+    for (auto& c : r) printf("%2d ", c);
+    std::cout << std::endl;
+  }
+}
+
+TEST_CASE("spiral_mat", "[string][matrix]") {
+    auto m = GENERATE(take(10, random(1, 10)));
+    auto n = GENERATE(take(10, random(1, 10)));
+    auto x = buildMat(m, n);
+    printf("-------------------\n(%d x %d):\n", m, n);
+    Print(x);
+}
+
+
+///////////////////////////////////////////////////////////////////////////////
+bool is_binary_tree_equal(TreeNode* a, TreeNode* b) {
+    if (!a) return !b;
+    if (!b) return !a;
+    if (a->val != b->val) return false;
+    return is_binary_tree_equal(a->left, b->left) && is_binary_tree_equal(a->right, b->right);
+}
+
+// 二叉树序列化/反序列化
+TEST_CASE("binary_tree_serialize/deserialize", "[tree][binary_tree]") {
+    vector<int> t = {3, 2, 1, -1, 3, 5, -1, -1, 4, 5, 7, 9, -1, 2};
+    std::unique_ptr<TreeNode> a, b;
+    a.reset(build_binary_tree(t));
+    printf("the tree is \n%s", a->ToString().c_str());
+    TreeCodec codec;
+    string bytes = codec.Serialize(a.get());
+    WARN("encode result: " << bytes);
+
+    cout << *a;
+
+    b.reset(codec.Deserialize(bytes));
+    b->val = 999;
+    REQUIRE(is_binary_tree_equal(a.get(), b.get()));
+}
+
+
+///////////////////////////////////////////////////////////////////////////////
+TEST_CASE("gcd and lcm", "[math][gcd][lcm][numeric]") {
+    using utils::GCD, utils::LCM;
+    auto m = GENERATE(take(10, random(0, 1000)));
+    auto n = GENERATE(take(10, random(0, 1000)));
+    REQUIRE(utils::gcd(m, n) == std::gcd(m, n));
+    REQUIRE(utils::lcm(m, n) == std::lcm(m, n));
+    // WARN("gcd(" << m << "," << n << ")=" << utils::gcd(m, n));
+    // WARN("lcm(" << m << "," << n << ")=" << utils::lcm(m, n));
+    static_assert(GCD<8, 20>::value == 4, "GCD compute error!");
+    static_assert(LCM<8, 20>::value == 40);
+
+    vector<int> v(10);
+    std::iota(v.begin(), v.end(), 1);
+
+    REQUIRE(utils::lcm_range(v.begin(), v.end()) == 2520);
+    REQUIRE(utils::gcd_range(v.begin(), v.end()) == 1);
+
+    static_assert(utils::gcd_many(1,2,3,4,5,6,7,8,9,10) == 1);
+    static_assert(utils::lcm_many(1,2,3,4,5,6,7,8,9,10) == 2520);
 }

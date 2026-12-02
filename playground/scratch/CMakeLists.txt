@@ -6,9 +6,9 @@ foreach(srcfile IN LISTS demo_srcs)
     add_executable(${elfname} ${srcfile})
 endforeach()
 
-# 引用了自定义头文件的要带上其源文件一起编译
-aux_source_directory(include lib_srcs)
-target_sources(balance-tree PUBLIC ${lib_srcs})
+# 引用了自定义头文件的，只需链接 utils 库；
+# 不要把 include/ 下的 .cpp 再塞进可执行目标（会被用该目标的 flag 二次编译）
+target_link_libraries(balance-tree PRIVATE utils)
 target_link_libraries(vtest utils)
 
 # use asan to detect memory leak
